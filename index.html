@@ -24,6 +24,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <style>html.es-boot body{visibility:hidden}</style>
+  <script>(function(){var p=new URLSearchParams(location.search);if(p.get('lang')==='es'||(!p.get('lang')&&/^es/i.test(navigator.language||''))){document.documentElement.classList.add('es-boot');setTimeout(function(){document.documentElement.classList.remove('es-boot');},2000);}})();</script>
 </head>
 <body>
   <a class="skip" href="#main" data-i18n="skip">Skip to results</a>
@@ -232,7 +234,36 @@
 
   <script src="vendor/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" defer></script>
   <script src="logic.js" defer></script>
-  <script src="i18n.js" defer></script>
+  <script src="i18n.js"></script>
+  <script>
+  // Pre-paint language: apply Spanish before first paint so longer Spanish copy never shifts the page (CLS).
+  // Same language pick and strings as app.js applyLang(); i18n.js loads synchronously above so window.I18N exists.
+  // tests/dom_cls_test.py measures layout shift from first paint; translating here keeps 390px es near zero.
+  (function () {
+    var p = new URLSearchParams(location.search);
+    var es = p.get('lang') === 'es' || (!p.get('lang') && /^es/i.test(navigator.language || ''));
+    if (!es || !window.I18N) { document.documentElement.classList.remove('es-boot'); return; }
+    var T = window.I18N.es, E = window.I18N.en;
+    function t(k) { var v = T[k]; return v == null ? E[k] : v; }
+    document.documentElement.lang = 'es';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
+      var v = t(el.getAttribute('data-i18n')); if (v != null) el.textContent = v;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-aria]'), function (el) {
+      var v = t(el.getAttribute('data-i18n-aria')); if (v != null) el.setAttribute('aria-label', v);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === 'es'));
+    });
+    var addr = document.getElementById('addr'); if (addr) addr.placeholder = t('search_ph');
+    var disc = document.getElementById('disclaimer'); if (disc) disc.textContent = t('disclaimer');
+    var ld = document.getElementById('lvlDesc'); if (ld) ld.textContent = t('loading_desc');
+    var ht = document.getElementById('howTest'); if (ht) ht.textContent = String(t('how_test')).replace(/\{n\}/g, '38');
+    var db = document.getElementById('demoBtn');
+    if (db) db.textContent = p.get('demo') === 'willamette' ? t('demo_exit') : t('demo_btn');
+    document.documentElement.classList.remove('es-boot');
+  })();
+  </script>
   <script src="demo.js" defer></script>
   <script src="stress-lab.js" defer></script>
   <script src="app.js" defer></script>

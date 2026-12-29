@@ -21,7 +21,10 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIVE = '--live' in sys.argv
-AXE_PATHS = ['/workspace/work/hackathons/eurekadev_qa/node_modules/axe-core/axe.min.js']
+AXE_PATHS = [
+    os.environ.get('AXE_PATH', ''),
+    os.path.join(ROOT, 'node_modules', 'axe-core', 'axe.min.js'),
+]
 AXE = next((open(p).read() for p in AXE_PATHS if os.path.exists(p)), None)
 CACHE, LOCK = {}, threading.Lock()
 LEVELS = {'en': ['All clear', 'Stay aware', 'Get ready', 'Take action', 'Danger - act now'],
