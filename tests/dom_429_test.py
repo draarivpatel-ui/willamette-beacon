@@ -44,6 +44,7 @@ def fixtures(near_stage=12.0, near_cat='no_flooding'):
         'femaNear': {'features': []},
         'geocode': {'candidates': [{'score': 100, 'location': {'x': -122.6784, 'y': 45.5152}, 'address': '1 Test St, Portland, OR'}]},
         'nominatim': [],
+        'airQuality': {'current': {'us_aqi': 32}},
     }
 
 def classify(url):
@@ -56,6 +57,7 @@ def classify(url):
     if 'NFHL/MapServer' in url: return 'femaNear' if 'esriGeometryEnvelope' in url else 'fema'
     if 'geocode.arcgis.com' in url: return 'geocode'
     if 'nominatim.openstreetmap.org' in url: return 'nominatim'
+    if 'air-quality-api.open-meteo.com' in url: return 'airQuality'
     return None
 
 def serve():
@@ -157,7 +159,7 @@ def main():
         r = run_case(b, base, {'stageflow'})
         check('stageflow 429 only -> page still renders a level, no crash', r['num'] in ('0', '?') and not r['errors'], r)
         # Everything rate-limited, no saved snapshot -> "?", offline message, no crash.
-        r = run_case(b, base, {'nwpsList', 'nwpsGauge', 'stageflow', 'alerts', 'points', 'grid', 'fema', 'femaNear'})
+        r = run_case(b, base, {'nwpsList', 'nwpsGauge', 'stageflow', 'alerts', 'points', 'grid', 'fema', 'femaNear', 'airQuality'})
         check('every API 429, no snapshot -> "?" + offline message, no crash', r['num'] == '?' and r['msg'] != '' and not r['errors'], r)
         # FEMA (zone map) rate-limited, HTTP 429 and ArcGIS-style 200+error: zone unknown, no crash, no false confidence.
         for err200 in (False, True):
