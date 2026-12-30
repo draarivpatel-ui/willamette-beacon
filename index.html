@@ -114,6 +114,8 @@
     <p id="heroLive" class="sr" role="status" aria-live="polite" aria-atomic="true"></p>
   </section>
 
+  <section id="actNow" class="act-now" aria-live="polite" hidden></section>
+
   <main id="main">
     <section id="hero" class="hero lvl-l">
       <div class="dial"><span class="sr" id="lvlLabel"></span><span id="lvlNum">-</span></div>
@@ -124,7 +126,10 @@
         <p id="offlineNote" class="offline-note" role="note" hidden></p>
         <ul id="drivers" class="drivers"></ul>
       </div>
-      <button type="button" id="shareBtn" class="ghost" data-i18n="share">Copy share link</button>
+      <div class="hero-btns">
+        <button type="button" id="saveSpotBtn" class="ghost" data-i18n="compare_save">Save this spot</button>
+        <button type="button" id="shareBtn" class="ghost" data-i18n="share">Copy share link</button>
+      </div>
     </section>
 
     <div class="grid">
@@ -161,6 +166,11 @@
         <h3 data-i18n="card_actions">Your action checklist</h3>
         <ol id="actions" class="actions"></ol>
         <button type="button" id="planBtn" class="plan-btn" data-i18n="plan_btn">Make a printable family flood plan</button>
+      </section>
+
+      <section class="card c-compare" id="compareCard" aria-labelledby="compareTitle" hidden>
+        <h3 id="compareTitle" data-i18n="compare_title">Compare saved spots</h3>
+        <div id="compareBody"></div>
       </section>
 
       <section class="card c-help">
@@ -258,7 +268,7 @@
     var addr = document.getElementById('addr'); if (addr) addr.placeholder = t('search_ph');
     var disc = document.getElementById('disclaimer'); if (disc) disc.textContent = t('disclaimer');
     var ld = document.getElementById('lvlDesc'); if (ld) ld.textContent = t('loading_desc');
-    var ht = document.getElementById('howTest'); if (ht) ht.textContent = String(t('how_test')).replace(/\{n\}/g, '45');
+    var ht = document.getElementById('howTest'); if (ht) ht.textContent = String(t('how_test')).replace(/\{n\}/g, '54');
     var db = document.getElementById('demoBtn');
     if (db) db.textContent = p.get('demo') === 'willamette' ? t('demo_exit') : t('demo_btn');
     document.documentElement.classList.remove('es-boot');

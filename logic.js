@@ -159,6 +159,10 @@
       var rl = rainLevel(input.rain24);
       if (rl > 0) drivers.push({ hazard: 'rain', level: rl, source: 'forecast', label: input.rain24 });
     }
+    if (input.aqi != null) {
+      var al = aqiLevel(input.aqi);
+      if (al > 0) drivers.push({ hazard: 'air', level: al, source: 'forecast', label: input.aqi });
+    }
     drivers.sort(function (a, b) { return b.level - a.level; });
     var level = drivers.length ? drivers[0].level : 0;
     // If a source that could raise the level failed, never claim "All clear".
@@ -267,6 +271,31 @@
     return 0;
   }
 
+  // EPA Air Quality Index (AQI) -> level 0..4. Breakpoints from airnow.gov:
+  // 0-50 Good, 51-100 Moderate, 101-150 Unhealthy for Sensitive Groups,
+  // 151-200 Unhealthy, 201-300 Very Unhealthy, 301+ Hazardous.
+  // Fail closed: null, NaN, non-finite or negative AQI returns 0 (no driver), never a numeric level
+  // computed from garbage. Wildfire smoke is the dominant Willamette Valley summer hazard.
+  function aqiLevel(aqi) {
+    if (typeof aqi !== 'number' || !isFinite(aqi) || aqi < 0) return 0;
+    if (aqi >= 201) return 4;  // Very Unhealthy / Hazardous
+    if (aqi >= 151) return 3;  // Unhealthy
+    if (aqi >= 101) return 2;  // Unhealthy for Sensitive Groups
+    if (aqi >= 51) return 1;   // Moderate
+    return 0;                  // Good
+  }
+
+  // EPA AQI category key for plain-language display.
+  function aqiCategory(aqi) {
+    if (typeof aqi !== 'number' || !isFinite(aqi) || aqi < 0) return 'unknown';
+    if (aqi >= 301) return 'hazardous';
+    if (aqi >= 201) return 'very_unhealthy';
+    if (aqi >= 151) return 'unhealthy';
+    if (aqi >= 101) return 'usg';
+    if (aqi >= 51) return 'moderate';
+    return 'good';
+  }
+
   // Build the personal action checklist (keys only; text lives in i18n.js).
   function buildChecklist(risk, zoneInfo) {
     var hz = {}; (risk.drivers || []).forEach(function (d) { hz[d.hazard] = Math.max(hz[d.hazard] || 0, d.level); });
@@ -280,8 +309,65 @@
     if ((hz.heat || 0) >= 1) out.push('water', 'cool_place');
     if ((hz.heat || 0) >= 2) out.push('check_elderly', 'no_kids_cars');
     if ((hz.storm || 0) >= 2) out.push('shelter_interior');
+    if ((hz.air || 0) >= 1) out.push('air_limit_outdoor');
+    if ((hz.air || 0) >= 2) out.push('air_indoor', 'air_n95');
+    if ((hz.air || 0) >= 3) out.push('air_purifier');
     if (out.length <= 2) out.push('kit_basics', 'plan_family');
     return out.filter(function (v, i, a) { return a.indexOf(v) === i; });
+  }
+
+  // Decision-first priority actions: the 1-3 most urgent steps for the current level and hazards.
+  // Returns action keys (text lives in i18n.js). At level 0-1 returns an empty array (no banner).
+  // The ordering puts life-safety actions first: leave_now before evac_ready before turn_around,
+  // air_indoor before air_n95, water before cool_place.
+  function priorityActions(risk, zoneInfo) {
+    if (!risk || typeof risk !== 'object') return [];
+    var level = risk.level || 0;
+    if (level < 2) return [];
+    var hz = {};
+    (risk.drivers || []).forEach(function (d) { hz[d.hazard] = Math.max(hz[d.hazard] || 0, d.level); });
+    var flood = Math.max(hz.flood || 0, hz.river || 0, hz.tropical || 0, hz.rain || 0);
+    var out = [];
+    if (flood >= 4 || level >= 4) out.push('leave_now');
+    if (flood >= 3) out.push('evac_ready');
+    if (flood >= 2) out.push('turn_around');
+    if ((hz.air || 0) >= 3) { out.push('air_indoor'); out.push('air_purifier'); }
+    else if ((hz.air || 0) >= 2) { out.push('air_indoor'); out.push('air_n95'); }
+    else if ((hz.air || 0) >= 1) out.push('air_limit_outdoor');
+    if ((hz.heat || 0) >= 2) { out.push('water'); out.push('cool_place'); }
+    else if ((hz.heat || 0) >= 1) out.push('water');
+    if ((hz.storm || 0) >= 2) out.push('shelter_interior');
+    // Cap at 3 for the banner; the full checklist card still shows everything.
+    return out.filter(function (v, i, a) { return a.indexOf(v) === i; }).slice(0, 3);
+  }
+
+  // Multi-spot comparison: given [{label, level, incomplete}], return a sorted view with the
+  // safest and most dangerous spots flagged. Incomplete spots (level 0 but sources missing)
+  // sort as unknown, not as safe. Returns {spots, safest, worst} where safest/worst are indices
+  // into the sorted spots array, or null when there are fewer than 2 spots.
+  function compareSpots(spots) {
+    if (!Array.isArray(spots) || !spots.length) return { spots: [], safest: null, worst: null };
+    var cleaned = spots.filter(function (s) { return s && typeof s === 'object' && typeof s.label === 'string'; })
+      .map(function (s) {
+        return {
+          label: String(s.label).slice(0, 80),
+          level: (typeof s.level === 'number' && isFinite(s.level) && s.level >= 0 && s.level <= 4) ? Math.round(s.level) : 0,
+          incomplete: !!s.incomplete
+        };
+      });
+    // Sort by effective danger: incomplete spots rank above their numeric level (unknown is not safe),
+    // then by level descending (most dangerous first for the "worst" flag).
+    var sorted = cleaned.slice().sort(function (a, b) {
+      var ea = a.incomplete && a.level === 0 ? 0.5 : a.level;
+      var eb = b.incomplete && b.level === 0 ? 0.5 : b.level;
+      return eb - ea;
+    });
+    var safest = null, worst = null;
+    if (sorted.length >= 2) {
+      worst = 0; // first after descending sort is the most dangerous
+      safest = sorted.length - 1; // last is the safest
+    }
+    return { spots: sorted, safest: safest, worst: worst };
   }
 
   // Willamette flood replay: the gauge as it stood at `nowMs`, using only data up to then plus what the river
@@ -352,6 +438,7 @@
     hourlyHeatIndex: hourlyHeatIndex, CAT_ORDER: CAT_ORDER, riverCategory: riverCategory, riverLevel: riverLevel,
     alertLevel: alertLevel, alertHazard: alertHazard, overallRisk: overallRisk,
     distanceKm: distanceKm, trendFtPerHour: trendFtPerHour, floodZoneInfo: floodZoneInfo,
-    parseValidTime: parseValidTime, rainInches: rainInches, rainLevel: rainLevel, buildChecklist: buildChecklist, familyPlan: familyPlan };
+    parseValidTime: parseValidTime, rainInches: rainInches, rainLevel: rainLevel, buildChecklist: buildChecklist, familyPlan: familyPlan,
+    aqiLevel: aqiLevel, aqiCategory: aqiCategory, priorityActions: priorityActions, compareSpots: compareSpots };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BeaconLogic = api;
 })(this);

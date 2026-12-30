@@ -17,7 +17,7 @@ Built for **WarriorHacks 2.0** (Hackathon track): *"Create a project that solves
 2. Enter any Portland metro address or ZIP, or open https://aariv.xyz/willamette-beacon/?demo=willamette for the Willamette River flood replay.
 3. Toggle English/Español; every string has a Spanish twin.
 4. On the replay page, scroll to the **Stress and lead-time lab**: five stress scenarios compared side by side, the Willamette backtest with distance and floodplain sliders, digest-stamped exports, and the in-page self-test runner.
-5. Run `node logic.test.js` (47 unit tests), `node tests/dom-smoke.test.js` (32 checks), `node tests/static-integrity.test.js` (3 checks) and `node tests/stress-lab.test.js` (328 checks): 410 Node checks in total (`npm test` runs the same Node suites), plus the headless-Chromium suites in `tests/` (listed under Testing). GitHub Actions runs the unit tests and every stubbed browser suite on each push.
+5. Run `node logic.test.js` (54 unit tests), `node tests/dom-smoke.test.js` (32 checks), `node tests/static-integrity.test.js` (3 checks) and `node tests/stress-lab.test.js` (328 checks): 417 Node checks in total (`npm test` runs the same Node suites), plus the headless-Chromium suites in `tests/` (listed under Testing). GitHub Actions runs the unit tests and every stubbed browser suite on each push.
 
 Honest limits: live data comes from public NOAA/NWS/FEMA services and can lag, rate-limit or fail (the page then says *"Could not check everything"*); the browser suites run in headless Chromium only, not on real phones or Safari. In the lab, the SHA-256 digest is tamper-evident, not a signature (anyone can recompute it), the 48-hour outlook lead time is hindsight (the NWS forecasts are not archived in the app), and the replay's Flood Warning is a re-created example, not an archived NWS product.
 
@@ -48,7 +48,9 @@ I built Willamette Beacon so you can type one address and get all five combined 
 - **Nearest 4 river gauges** (distance in miles): current stage, **how many feet below or above flood stage**, the **crest of the official NWS forecast** (not just its next point), when it was observed, and a warning if the reading is more than 6 hours old. Gauges farther than about 9 miles get the same flood-stage distance and forecast high, but are marked *"too far to change your level"* and never raise it.
 - **SVG hydrograph:** 7 days observed plus the NWS forecast, with action / minor / moderate / major flood lines.
 - **Active NWS watches and warnings** for that exact point, with "until" times.
-- **Next 72 hours:** "feels like" now, max heat index, and forecast rain totals for 24 h and 72 h.
+- **Next 72 hours:** "feels like" now, max heat index, forecast rain totals for 24 h and 72 h, and the current **Air Quality Index (AQI)** from Open-Meteo with its EPA category (Good through Hazardous). Wildfire smoke is the Willamette Valley's dominant summer hazard.
+- **Decision-first "Do this now" banner:** when the Beacon level reaches 2 or higher, a color-coded banner at the top of the page surfaces the 1-3 most urgent actions (leave now, turn around don't drown, stay indoors, drink water) so a resident in an emergency sees what to do first without scrolling.
+- **Compare saved spots:** save up to 3 locations (home, work, kid's school) and see their current Beacon levels side by side, with the safest and highest-risk spots flagged. Saved spots stay in your browser's localStorage only.
 - **A personalized action checklist** that changes with the level and your zone (flood insurance's 30-day waiting period if you're in a high-risk zone, "Turn Around, Don't Drown", heat safety, evacuation readiness).
 - **Works when the signal drops:** it can be installed to a phone's home screen, and a service worker keeps the app itself (page, scripts, map library) available offline. Each successful check is saved in your browser; if you open it later with no connection and no agency answers, it shows that last check for the same spot, with a clear "Offline: last saw here on … (2 h ago)" note, instead of a blank screen. It never uses a saved check from more than 1.5 km away or older than 72 hours, and live agency data is never served from the cache.
 - **Willamette Valley resources:** PublicAlerts sign-up (publicalerts.org), Ready.gov, Portland Emergency Management, FEMA Map Service Center, 211info.
@@ -66,16 +68,16 @@ I built Willamette Beacon so you can type one address and get all five combined 
                 │ lat/lon
    ┌────────────┼──────────────┬──────────────────────┬──────────────────────┐
    ▼            ▼              ▼                      ▼                      ▼
- FEMA NFHL   NOAA NWPS       NWS /alerts/active   NWS /points → gridData   (map: Leaflet + OSM)
- flood zone  gauges in bbox  for the point        heat index + QPF rain
+ FEMA NFHL   NOAA NWPS       NWS /alerts/active   NWS /points → gridData   Open-Meteo AQ   (map: Leaflet + OSM)
+ flood zone  gauges in bbox  for the point        heat index + QPF rain   us_aqi now
  polygon     → nearest 4 →
              gauge detail +
              stageflow series
-   └────────────┴──────────────┴──────────────────────┴──────────────────────┘
+   └────────────┴──────────────┴──────────────────────┴──────────────────────┴──────────────┘
                               ▼
                 logic.js  (pure functions, unit-tested)
-     riverCategory · floodZoneInfo · alertLevel · heatIndexF · rainInches
-     overallRisk → level 0-4 + drivers  ·  buildChecklist
+     riverCategory · floodZoneInfo · alertLevel · heatIndexF · rainInches · aqiLevel
+     overallRisk → level 0-4 + drivers  ·  buildChecklist · priorityActions · compareSpots
                               ▼
                      render (EN / ES strings in i18n.js)
 ```
@@ -95,6 +97,7 @@ I built Willamette Beacon so you can type one address and get all five combined 
 | River gauges, flood categories, forecasts | NOAA National Water Prediction Service: `api.water.noaa.gov/nwps/v1` |
 | Watches and warnings | National Weather Service: `api.weather.gov/alerts/active?point=` |
 | Heat index, rain (QPF) | NWS gridpoints: `api.weather.gov/points → forecastGridData` |
+| Air Quality Index (AQI) | Open-Meteo air quality: `air-quality-api.open-meteo.com/v1/air-quality` |
 | Flood zones | FEMA NFHL ArcGIS REST, layer 28 (Flood Hazard Zones) |
 | Geocoding | Esri World Geocoder `findAddressCandidates`, OpenStreetMap Nominatim |
 | Willamette flood replay | Synthetic planning scenario (clearly labeled, not an archived record) |
@@ -106,7 +109,7 @@ I built Willamette Beacon so you can type one address and get all five combined 
 git clone https://github.com/draarivpatel-ui/willamette-beacon.git
 cd willamette-beacon
 python3 -m http.server 8000      # then open http://localhost:8000
-node logic.test.js               # 47 unit tests for the risk logic
+node logic.test.js               # 54 unit tests for the risk logic
 pip install playwright && python3 -m playwright install chromium
 python3 tests/dom_search_map_test.py   # or any other tests/*.py (see Testing)
 ```
@@ -118,7 +121,7 @@ index.html      layout + accessibility landmarks
 style.css       responsive, mobile-first styles, colour-coded levels
 app.js          data loading, rendering, map, SVG hydrograph, share links
 logic.js        pure risk logic (runs in browser and Node)
-logic.test.js   unit tests (node logic.test.js)
+logic.test.js   54 unit tests (node logic.test.js)
 stress-lab.js   the stress lab: scenario engine, Willamette backtester, SHA-256 exporter, #bb= codec (browser + Node)
 i18n.js         English + Spanish strings
 demo.js         synthetic Willamette flood planning scenario for the replay mode
@@ -139,7 +142,7 @@ Spanish flood terms follow the agencies' own Spanish: NWS *vigilancia* / *aviso*
 
 ## Testing
 
-- `node logic.test.js`: **47 unit tests, all passing** (flood categories incl. missing/-9999 values, feet-to-flood-stage, what each gauge card may say, forecast crest, distance and floodplain discounting, heat index and NWS Portland thresholds, misaligned NWS grid intervals, rain prorating, impossible heat-index inputs and invalid coordinates failing closed to null, "never a false all-clear", Willamette replay never peeking into the future, the replay's lead-time numbers (with and without look-ahead), checklist escalation, the family plan choosing the nearest in-range gauge that has an official flood stage, and the offline fallback only reusing a saved check for the same spot (within 1.5 km) from the last 72 hours). The test file also checks that the test count shown in the app's "How it works" panel matches.
+- `node logic.test.js`: **54 unit tests, all passing** (flood categories incl. missing/-9999 values, feet-to-flood-stage, what each gauge card may say, forecast crest, distance and floodplain discounting, heat index and NWS Portland thresholds, misaligned NWS grid intervals, rain prorating, impossible heat-index inputs and invalid coordinates failing closed to null, "never a false all-clear", Willamette replay never peeking into the future, the replay's lead-time numbers (with and without look-ahead), checklist escalation, the family plan choosing the nearest in-range gauge that has an official flood stage, the offline fallback only reusing a saved check for the same spot (within 1.5 km) from the last 72 hours, EPA AQI breakpoints and category keys with fail-closed invalid input, the AQI driver raising the overall level, air-quality checklist actions at each threshold, decision-first priority actions for levels 0-4 across flood/heat/air/mixed hazards, and multi-spot comparison sorting with safest/worst flagging). The test file also checks that the test count shown in the app's "How it works" panel matches.
 - `node tests/dom-smoke.test.js` (32 checks): HTML metadata and CSP, replay controls, hero/map/card IDs, accessibility and tap-target rules, the service-worker shell list, core risk logic, the in-app AI coding disclosure, no em/en dashes and no personal-email leaks anywhere in the tracked files.
 - `node tests/stress-lab.test.js` (328 checks): the stress lab end to end. SHA-256 known-answer vectors and padding-boundary checks against Node's crypto, canonical-JSON stability, the full scenario x distance x FEMA-answer matrix (15.0 km counts, 15.01 km does not; outside-floodplain discounts only when FEMA answers), every replay index's stage read with no look-ahead, the exact 60 h / 108 h lead times, one canonical digest shared by the page fingerprint and all three exports, verify/tamper catching a flipped field, `#bb=` round-trips for every scenario x zone combination, and a hostile-input battery.
 - `node tests/static-integrity.test.js` (3 checks): DOM id uniqueness, ARIA reference integrity, local-only runtime assets, and print CSS rules.

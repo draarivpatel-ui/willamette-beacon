@@ -25,12 +25,15 @@
       return 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&maxLocations=1&countryCode=USA' +
         '&location=-122.68,45.52&outFields=Match_addr&SingleLine=' + encodeURIComponent(q);
     },
-    nominatim: function (q) { return 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=' + encodeURIComponent(q); }
+    nominatim: function (q) { return 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=' + encodeURIComponent(q); },
+    airQuality: function (lat, lon) {
+      return 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + lat.toFixed(4) + '&longitude=' + lon.toFixed(4) + '&current=us_aqi&timezone=America%2FLos_Angeles';
+    }
   };
 
   var REFRESH_MS = 15 * 60e3, STALE_H = 6, RISK_KM = 15;
   // Number of unit tests in logic.test.js (that test file fails if this goes out of date).
-  var TEST_COUNT = 47;
+  var TEST_COUNT = 54;
   var WAIT_NOTE_MS = window.__BEACON_WAIT_MS || 5000;   // when the 'still waiting on …' line appears (tests shorten it)
   var DEMO_CREST = DEMO.nowMs;
   // Replay point: inside FEMA Zone AE next to the Willamette in Portland (checked against the NFHL), so the replay shows the full escalation.
@@ -88,6 +91,16 @@
         return { city: rel ? rel.city + ', ' + rel.state : null, maxHI: maxHI, nowHI: nowHI,
           rain24: L_.rainInches(q, now, 24), rain72: L_.rainInches(q, now, 72) };
       });
+    });
+  }
+
+  // Air quality (US AQI) from Open-Meteo: free, keyless, CORS-enabled. Wildfire smoke is the
+  // Willamette Valley's dominant summer hazard; the EPA AQI breakpoints drive the air quality level.
+  function loadAirQuality(lat, lon) {
+    return getJSON(API.airQuality(lat, lon), 10000).then(function (r) {
+      var aqi = r && r.current && typeof r.current.us_aqi === 'number' && isFinite(r.current.us_aqi) ? Math.round(r.current.us_aqi) : null;
+      if (aqi == null || aqi < 0) throw new Error('air quality: no usable us_aqi');
+      return { aqi: aqi };
     });
   }
 
@@ -292,15 +305,16 @@
     var now = state.demo ? state.demoNow : Date.now();
     var zoneP = settled(loadZone(lat, lon)), nearP = settled(loadNearbySFHA(lat, lon));
     var jobs = state.demo
-      ? [zoneP, settled(Promise.resolve(null)), settled(Promise.resolve([])), settled(Promise.resolve(null)), nearP]
+      ? [zoneP, settled(Promise.resolve(null)), settled(Promise.resolve([])), settled(Promise.resolve(null)), nearP, settled(Promise.resolve(null))]
       : [zoneP, settled(loadGauges(lat, lon, now)), settled(getJSON(API.alerts(lat, lon)).then(function (r) {
           return (r.features || []).map(function (f) { return f.properties; }).filter(function (p) { return p.status !== 'Test' && p.messageType !== 'Cancel'; });
-        })), settled(loadWeather(lat, lon, now)), nearP];
+        })), settled(loadWeather(lat, lon, now)), nearP, settled(loadAirQuality(lat, lon))];
 
     // After a few seconds with no answer, say which agencies are still being waited on (and shrink the list as
     // each answers), so a slow NOAA or NWS during a storm reads as "waiting", not as a stuck page.
-    var pendingKeys = state.demo ? [] : ['zone', 'rivers', 'alerts', 'weather'];
-    pendingKeys.forEach(function (k, i) { jobs[i].then(function () { var j = pendingKeys.indexOf(k); if (j >= 0) pendingKeys.splice(j, 1); }); });
+    var pendingKeys = state.demo ? [] : ['zone', 'rivers', 'alerts', 'weather', 'air'];
+    var pendingJobIdx = { zone: 0, rivers: 1, alerts: 2, weather: 3, air: 5 };
+    pendingKeys.forEach(function (k) { jobs[pendingJobIdx[k]].then(function () { var j = pendingKeys.indexOf(k); if (j >= 0) pendingKeys.splice(j, 1); }); });
     var waitTimer = state.demo ? null : setInterval(function () {
       if (id !== state.runId || !pendingKeys.length) { clearInterval(waitTimer); return; }
       if (state.data) return;   // a refresh keeps showing the last answer instead
@@ -315,7 +329,7 @@
       var d = {
         zone: res[0].ok ? res[0].v : { info: L_.floodZoneInfo(null), geom: null },
         gauges: res[1].ok ? res[1].v : null, alerts: res[2].ok ? res[2].v : null, wx: res[3].ok ? res[3].v : null,
-        near: res[4].ok ? res[4].v : [], fetched: Date.now(), now: now
+        near: res[4].ok ? res[4].v : [], air: res[5].ok ? res[5].v : null, fetched: Date.now(), now: now
       };
       if (!state.demo && d.wx && d.wx.city && (!label || label === 'here' || /^-?\d+\.\d+, -?\d+\.\d+$/.test(label))) {
         state.label = d.wx.city; $('placeName').textContent = state.label; updateURL();
@@ -332,9 +346,9 @@
       } else {
         var missing = [];
         if (d.offlineAt) { render(); if (state.selected) selectGauge(state.selected); msg(fmt(t('offline_snap_msg'), { time: fmtTime(d.offlineAt) }), true); return; }
-        if (!d.alerts) missing.push('alerts'); if (!d.gauges || d.gauges.some(function (g) { return g.metaFailed && g.km <= RISK_KM; })) missing.push('rivers'); if (!d.wx) missing.push('weather');
+        if (!d.alerts) missing.push('alerts'); if (!d.gauges || d.gauges.some(function (g) { return g.metaFailed && g.km <= RISK_KM; })) missing.push('rivers'); if (!d.wx) missing.push('weather'); if (!d.air) missing.push('air');
         d.risk = L_.overallRisk({ alerts: d.alerts || [], gauges: L_.riskGauges(d.gauges || [], d.zone.info, RISK_KM),
-          maxHeatIndex: d.wx ? d.wx.maxHI : null, rain24: d.wx ? d.wx.rain24 : null, missing: missing });
+          maxHeatIndex: d.wx ? d.wx.maxHI : null, rain24: d.wx ? d.wx.rain24 : null, aqi: d.air ? d.air.aqi : null, missing: missing });
         var keep = d.gauges && d.gauges.some(function (g) { return g.lid === state.selected; });
         if (!keep) state.selected = d.gauges && d.gauges.length ? (d.gauges.filter(function (g) { return g.cats; })[0] || d.gauges[0]).lid : null;
         render();
@@ -400,12 +414,19 @@
       $('wx').innerHTML = '<p class="empty">' + esc(fmt(t('err_src'), { src: 'NWS' })) + '</p>';
     } else {
       var w = d.wx;
-      $('wx').innerHTML = [
+      var wxStats = [
         [w.nowHI != null ? w.nowHI + '°F' : '-', t('hi_now'), w.nowHI != null && L_.heatRiskLevel(w.nowHI) > 0],
         [w.maxHI != null ? w.maxHI + '°F' : '-', t('max_hi'), w.maxHI != null && L_.heatRiskLevel(w.maxHI) > 0],
         [w.rain24 != null ? num(w.rain24) + ' ' + t('inch') : '-', t('rain_24'), L_.rainLevel(w.rain24) > 0],
         [w.rain72 != null ? num(w.rain72) + ' ' + t('inch') : '-', t('rain_72'), false]
-      ].map(function (s) { return '<div class="stat' + (s[2] ? ' hot' : '') + '"><b>' + esc(s[0]) + '</b><span>' + esc(s[1]) + '</span></div>'; }).join('');
+      ];
+      if (d.air && d.air.aqi != null) {
+        var aq = d.air.aqi, aqCat = t('aqi_cat')[L_.aqiCategory(aq)] || '';
+        wxStats.push([aq + ' · ' + aqCat, t('aqi_now'), L_.aqiLevel(aq) > 0]);
+      } else if (!d.air) {
+        wxStats.push(['-', t('aqi_now'), false]);
+      }
+      $('wx').innerHTML = wxStats.map(function (s) { return '<div class="stat' + (s[2] ? ' hot' : '') + '"><b>' + esc(s[0]) + '</b><span>' + esc(s[1]) + '</span></div>'; }).join('');
     }
 
     // Rivers
@@ -457,7 +478,60 @@
     $('help').innerHTML = t('help').map(function (h) { return '<li><a href="' + esc(h[1]) + '" target="_blank" rel="noopener">' + esc(h[0]) + '</a></li>'; }).join('');
     $('stamp').textContent = state.demo ? t('demo_stamp') : t('updated') + ': ' + fmtTime(d.fetched) + ' PT · ' + t('auto_refresh');
 
+    renderActNow(risk, zi);
+    renderCompare();
     drawMapLayers();
+  }
+
+  // Decision-first priority banner: the 1-3 most urgent actions when level >= 2.
+  function renderActNow(risk, zoneInfo) {
+    var banner = $('actNow'); if (!banner) return;
+    var keys = state.demo ? [] : L_.priorityActions(risk, zoneInfo);
+    if (!keys.length) { banner.hidden = true; banner.innerHTML = ''; return; }
+    var level = risk.level || 0;
+    var descKey = level >= 4 ? 'act_now_l4' : level >= 3 ? 'act_now_l3' : 'act_now_l2';
+    var acts = t('actions');
+    banner.className = 'act-now lvl-' + level;
+    banner.innerHTML = '<p class="act-now-head">' + esc(t('act_now')) + '</p>' +
+      '<p class="act-now-desc">' + esc(t(descKey)) + '</p>' +
+      '<ul class="act-now-list">' + keys.map(function (k) { return '<li>' + (acts[k] || esc(k)) + '</li>'; }).join('') + '</ul>';
+    banner.hidden = false;
+  }
+
+  // ---------- multi-spot comparison (saved spots, kept only in this browser) ----------
+  var COMPARE_KEY = 'beacon.compare.v1';
+  function compareLoad() { try { return JSON.parse(localStorage.getItem(COMPARE_KEY) || '[]') || []; } catch (e) { return []; } }
+  function compareSave(list) { try { localStorage.setItem(COMPARE_KEY, JSON.stringify(list)); } catch (e) { /* private mode */ } }
+  function saveCurrentSpot() {
+    var d = state.data; if (!d || !d.risk) return;
+    var list = compareLoad();
+    var entry = { label: placeText(state.label), lat: state.lat, lon: state.lon,
+      level: d.risk.level, incomplete: d.risk.incomplete, savedAt: Date.now() };
+    // De-dupe by rounded coordinates; cap at 3 (FIFO).
+    list = list.filter(function (s) { return !(Math.abs(s.lat - entry.lat) < 0.001 && Math.abs(s.lon - entry.lon) < 0.001); });
+    list.push(entry);
+    while (list.length > 3) list.shift();
+    compareSave(list);
+    msg(t('compare_saved'));
+    renderCompare();
+  }
+  function clearSavedSpots() { compareSave([]); renderCompare(); }
+  function renderCompare() {
+    var card = $('compareCard'), body = $('compareBody'); if (!card || !body) return;
+    var list = compareLoad();
+    if (!list.length) { card.hidden = true; return; }
+    card.hidden = false;
+    var cmp = L_.compareSpots(list);
+    var lvlNames = t('level_names');
+    body.innerHTML = cmp.spots.map(function (s, i) {
+      var flag = i === cmp.safest ? ' <span class="cmp-flag safe">' + esc(t('compare_safest')) + '</span>'
+        : i === cmp.worst ? ' <span class="cmp-flag worst">' + esc(t('compare_worst')) + '</span>' : '';
+      var lvlTxt = s.incomplete && s.level === 0 ? t('incomplete_name') : s.level + ' · ' + lvlNames[s.level];
+      return '<div class="cmp-row lvl-' + s.level + (s.incomplete && s.level === 0 ? ' lvl-u' : '') + '">' +
+        '<span class="cmp-label">' + esc(s.label) + '</span>' +
+        '<span class="cmp-level">' + esc(lvlTxt) + '</span>' + flag + '</div>';
+    }).join('') + '<div class="cmp-actions"><button type="button" id="compareClearBtn">' + esc(t('compare_clear')) + '</button></div>';
+    var cb = $('compareClearBtn'); if (cb) cb.addEventListener('click', clearSavedSpots);
   }
 
   function selectGauge(lid) {
@@ -874,6 +948,8 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
       b.addEventListener('click', function () { state.lang = b.getAttribute('data-lang'); applyLang(); updateURL(); });
     });
+    var saveSpotBtn = $('saveSpotBtn');
+    if (saveSpotBtn) saveSpotBtn.addEventListener('click', saveCurrentSpot);
     $('shareBtn').addEventListener('click', function () {
       var btn = $('shareBtn'), done = function (ok) { btn.textContent = ok ? t('copied') : t('copy_fail'); announce(btn.textContent); setTimeout(function () { btn.textContent = t('share'); }, 2000); };
       if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) { navigator.share({ title: 'Willamette Beacon', url: location.href }).catch(function () {}); return; }

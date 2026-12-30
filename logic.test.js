@@ -316,6 +316,124 @@ t('overall risk never throws on null or malformed input and never claims all-cle
   });
   assert.strictEqual(L.overallRisk({}).incomplete, false, 'a real empty object is still a calm complete 0');
 });
+t('aqiLevel: EPA breakpoints map to levels 0-4 with fail-closed invalid input', () => {
+  assert.strictEqual(L.aqiLevel(0), 0); assert.strictEqual(L.aqiLevel(50), 0);
+  assert.strictEqual(L.aqiLevel(51), 1); assert.strictEqual(L.aqiLevel(100), 1);
+  assert.strictEqual(L.aqiLevel(101), 2); assert.strictEqual(L.aqiLevel(150), 2);
+  assert.strictEqual(L.aqiLevel(151), 3); assert.strictEqual(L.aqiLevel(200), 3);
+  assert.strictEqual(L.aqiLevel(201), 4); assert.strictEqual(L.aqiLevel(301), 4); assert.strictEqual(L.aqiLevel(500), 4);
+  assert.strictEqual(L.aqiLevel(null), 0); assert.strictEqual(L.aqiLevel(NaN), 0);
+  assert.strictEqual(L.aqiLevel(Infinity), 0); assert.strictEqual(L.aqiLevel(-1), 0);
+  assert.strictEqual(L.aqiLevel('150'), 0); assert.strictEqual(L.aqiLevel(undefined), 0);
+});
+t('aqiCategory: EPA category keys for each breakpoint band', () => {
+  assert.strictEqual(L.aqiCategory(25), 'good'); assert.strictEqual(L.aqiCategory(50), 'good');
+  assert.strictEqual(L.aqiCategory(75), 'moderate'); assert.strictEqual(L.aqiCategory(100), 'moderate');
+  assert.strictEqual(L.aqiCategory(125), 'usg'); assert.strictEqual(L.aqiCategory(150), 'usg');
+  assert.strictEqual(L.aqiCategory(175), 'unhealthy'); assert.strictEqual(L.aqiCategory(200), 'unhealthy');
+  assert.strictEqual(L.aqiCategory(250), 'very_unhealthy'); assert.strictEqual(L.aqiCategory(300), 'very_unhealthy');
+  assert.strictEqual(L.aqiCategory(301), 'hazardous'); assert.strictEqual(L.aqiCategory(500), 'hazardous');
+  assert.strictEqual(L.aqiCategory(null), 'unknown'); assert.strictEqual(L.aqiCategory(NaN), 'unknown');
+  assert.strictEqual(L.aqiCategory(-5), 'unknown');
+});
+t('overallRisk: AQI driver raises the level and appears in drivers', () => {
+  const calm = L.overallRisk({ alerts: [], gauges: [], aqi: 40 });
+  assert.strictEqual(calm.level, 0); assert.strictEqual(calm.drivers.length, 0);
+  const moderate = L.overallRisk({ alerts: [], gauges: [], aqi: 75 });
+  assert.strictEqual(moderate.level, 1); assert.strictEqual(moderate.drivers[0].hazard, 'air');
+  const usg = L.overallRisk({ alerts: [], gauges: [], aqi: 130 });
+  assert.strictEqual(usg.level, 2); assert.strictEqual(usg.drivers[0].hazard, 'air');
+  const unhealthy = L.overallRisk({ alerts: [], gauges: [], aqi: 180 });
+  assert.strictEqual(unhealthy.level, 3); assert.strictEqual(unhealthy.drivers[0].hazard, 'air');
+  const veryUnhealthy = L.overallRisk({ alerts: [], gauges: [], aqi: 250 });
+  assert.strictEqual(veryUnhealthy.level, 4); assert.strictEqual(veryUnhealthy.drivers[0].hazard, 'air');
+  // AQI driver label carries the numeric value
+  assert.strictEqual(veryUnhealthy.drivers[0].label, 250);
+  // AQI combines with other hazards: worst driver wins
+  const mixed = L.overallRisk({ alerts: [], gauges: [{ name: 'Willamette', category: 'minor' }], aqi: 180 });
+  assert.strictEqual(mixed.level, 3);
+  assert.strictEqual(mixed.drivers[0].hazard, 'air');
+});
+t('overallRisk: null or invalid aqi adds no driver and does not raise the level', () => {
+  [null, undefined, NaN, Infinity, -1, '150', {}].forEach((bad) => {
+    const r = L.overallRisk({ alerts: [], gauges: [], aqi: bad });
+    assert.strictEqual(r.level, 0, 'aqi=' + JSON.stringify(bad));
+    assert.strictEqual(r.drivers.length, 0, 'aqi=' + JSON.stringify(bad));
+  });
+});
+t('buildChecklist: air quality hazard adds smoke safety actions at each threshold', () => {
+  const none = L.buildChecklist(L.overallRisk({ alerts: [], gauges: [] }), null);
+  assert(!none.includes('air_indoor') && !none.includes('air_n95') && !none.includes('air_purifier') && !none.includes('air_limit_outdoor'));
+  const l1 = L.buildChecklist(L.overallRisk({ alerts: [], gauges: [], aqi: 75 }), null);
+  assert(l1.includes('air_limit_outdoor') && !l1.includes('air_indoor'), 'level 1 air: limit outdoor only');
+  const l2 = L.buildChecklist(L.overallRisk({ alerts: [], gauges: [], aqi: 130 }), null);
+  assert(l2.includes('air_indoor') && l2.includes('air_n95') && !l2.includes('air_purifier'), 'level 2 air: indoor + n95');
+  const l3 = L.buildChecklist(L.overallRisk({ alerts: [], gauges: [], aqi: 180 }), null);
+  assert(l3.includes('air_indoor') && l3.includes('air_n95') && l3.includes('air_purifier'), 'level 3 air: all three');
+  assert.strictEqual(new Set(l3).size, l3.length, 'no duplicates');
+});
+t('priorityActions: empty below level 2, escalating urgent keys at each level', () => {
+  assert.deepStrictEqual(L.priorityActions({ level: 0, drivers: [] }, null), []);
+  assert.deepStrictEqual(L.priorityActions({ level: 1, drivers: [] }, null), []);
+  assert.deepStrictEqual(L.priorityActions(null, null), []);
+  assert.deepStrictEqual(L.priorityActions(undefined, null), []);
+  // Level 2 flood: turn_around is the top priority
+  const l2 = L.priorityActions({ level: 2, drivers: [{ hazard: 'river', level: 2 }] }, null);
+  assert(l2.includes('turn_around') && l2.length <= 3, 'level 2 flood: turn_around, cap 3');
+  // Level 3 flood: evac_ready and turn_around
+  const l3 = L.priorityActions({ level: 3, drivers: [{ hazard: 'river', level: 3 }] }, null);
+  assert(l3.includes('evac_ready') && l3.includes('turn_around') && l3.length <= 3);
+  // Level 4 flood: leave_now first
+  const l4 = L.priorityActions({ level: 4, drivers: [{ hazard: 'river', level: 4 }] }, null);
+  assert.strictEqual(l4[0], 'leave_now'); assert(l4.length <= 3);
+  // Heat-only level 2: water and cool_place
+  const heat = L.priorityActions({ level: 2, drivers: [{ hazard: 'heat', level: 2 }] }, null);
+  assert(heat.includes('water') && heat.includes('cool_place'));
+  // Air-only level 2: air_indoor and air_n95
+  const air2 = L.priorityActions({ level: 2, drivers: [{ hazard: 'air', level: 2 }] }, null);
+  assert(air2.includes('air_indoor') && air2.includes('air_n95'));
+  // Air-only level 3: air_indoor and air_purifier
+  const air3 = L.priorityActions({ level: 3, drivers: [{ hazard: 'air', level: 3 }] }, null);
+  assert(air3.includes('air_indoor') && air3.includes('air_purifier'));
+  // Mixed: capped at 3, most urgent first
+  const mixed = L.priorityActions({ level: 4, drivers: [{ hazard: 'river', level: 4 }, { hazard: 'air', level: 3 }, { hazard: 'heat', level: 2 }] }, null);
+  assert.strictEqual(mixed.length, 3); assert.strictEqual(mixed[0], 'leave_now');
+});
+t('compareSpots: sorts by danger, flags safest and worst, handles edge cases', () => {
+  // Empty and malformed input
+  assert.deepStrictEqual(L.compareSpots(null), { spots: [], safest: null, worst: null });
+  assert.deepStrictEqual(L.compareSpots([]), { spots: [], safest: null, worst: null });
+  assert.deepStrictEqual(L.compareSpots('x'), { spots: [], safest: null, worst: null });
+  assert.deepStrictEqual(L.compareSpots([null, 42, 'x']), { spots: [], safest: null, worst: null });
+  // Single spot: no safest/worst flags
+  const single = L.compareSpots([{ label: 'Home', level: 2, incomplete: false }]);
+  assert.strictEqual(single.spots.length, 1); assert.strictEqual(single.safest, null); assert.strictEqual(single.worst, null);
+  // Two spots: sorted descending by level, worst first, safest last
+  const two = L.compareSpots([{ label: 'Home', level: 1, incomplete: false }, { label: 'School', level: 3, incomplete: false }]);
+  assert.strictEqual(two.spots.length, 2);
+  assert.strictEqual(two.spots[0].label, 'School'); assert.strictEqual(two.spots[1].label, 'Home');
+  assert.strictEqual(two.worst, 0); assert.strictEqual(two.safest, 1);
+  // Three spots with mixed levels
+  const three = L.compareSpots([
+    { label: 'Home', level: 0, incomplete: false },
+    { label: 'Work', level: 4, incomplete: false },
+    { label: 'School', level: 2, incomplete: false }
+  ]);
+  assert.strictEqual(three.spots[0].label, 'Work'); assert.strictEqual(three.spots[2].label, 'Home');
+  assert.strictEqual(three.worst, 0); assert.strictEqual(three.safest, 2);
+  // Incomplete level-0 spot ranks as unknown (0.5), above a confirmed level-0
+  const inc = L.compareSpots([
+    { label: 'A', level: 0, incomplete: false },
+    { label: 'B', level: 0, incomplete: true }
+  ]);
+  assert.strictEqual(inc.spots[0].label, 'B', 'incomplete ranks above confirmed calm');
+  // Invalid level values are clamped to 0
+  const clamped = L.compareSpots([{ label: 'X', level: 99, incomplete: false }, { label: 'Y', level: -3, incomplete: false }]);
+  assert.strictEqual(clamped.spots[0].level, 0); assert.strictEqual(clamped.spots[1].level, 0);
+  // Labels are truncated to 80 chars
+  const long = L.compareSpots([{ label: 'x'.repeat(200), level: 1, incomplete: false }]);
+  assert.strictEqual(long.spots[0].label.length, 80);
+});
 const appCount = +(/var TEST_COUNT = (\d+);/.exec(require('fs').readFileSync(__dirname + '/app.js', 'utf8')) || [])[1];
 assert.strictEqual(appCount, n, 'app.js TEST_COUNT (shown in the "How it works" panel) must match the number of tests');
 console.log(`\n${n} tests passed`);
