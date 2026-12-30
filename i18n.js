@@ -243,7 +243,7 @@ window.I18N = {
     compare_empty: 'No saved spots yet. Check a location, then tap "Save this spot" to compare up to 3 places side by side.',
     compare_full: 'Maximum 3 spots saved. Clear one to add another.',
     disclaimer: 'Willamette Beacon is a student project that summarizes public data. It is not an official warning system. Always follow the National Weather Service and local officials.',
-    ai_disclosure: 'AI coding tools wrote most of the code and tests under solo human direction.'
+    ai_disclosure: 'AI coding tools wrote most of the code and tests.'
   },
   es: {
     loading_desc: 'Consultando a NOAA, el NWS y FEMA sobre este lugar. Tarda unos segundos.',
@@ -496,6 +496,6 @@ window.I18N = {
     compare_empty: 'Aún no hay lugares guardados. Revisa un lugar y luego toca "Guardar este lugar" para comparar hasta 3 lugares uno al lado del otro.',
     compare_full: 'Máximo 3 lugares guardados. Borra uno para agregar otro.',
     disclaimer: 'Willamette Beacon es un proyecto estudiantil que resume datos públicos. No es un sistema oficial de alertas. Sigue siempre al Servicio Meteorológico Nacional y a las autoridades locales.',
-    ai_disclosure: 'Herramientas de codificación con IA escribieron la mayor parte del código y las pruebas bajo la dirección de una sola persona.'
+    ai_disclosure: 'Herramientas de codificación con IA escribieron la mayor parte del código y las pruebas.'
   }
 };

@@ -247,7 +247,7 @@ test('30. no tagline under the h1 title and no eyebrow label above it (hard rule
 
 test('31. footer discloses AI coding tools in the app itself, wired for EN and ES', () => {
   const foot = html.slice(html.indexOf('<footer'));
-  assert.ok(foot.includes('AI coding tools wrote most of the code and tests under solo human direction.'), 'footer missing the AI coding disclosure sentence');
+  assert.ok(foot.includes('AI coding tools wrote most of the code and tests.'), 'footer missing the AI coding disclosure sentence');
   assert.ok(foot.includes('data-i18n="ai_disclosure"'), 'footer disclosure must carry data-i18n="ai_disclosure" for EN/ES parity');
   const i18nSrc = read('i18n.js');
   assert.equal((i18nSrc.match(/ai_disclosure\s*:/g) || []).length, 2, 'ai_disclosure must be defined once in en and once in es');

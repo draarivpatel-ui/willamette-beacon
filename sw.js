@@ -1,7 +1,7 @@
 // Willamette Beacon service worker: keeps the app itself (page, scripts, styles, map library) available offline.
 // Network first, so a fresh deploy always wins when online; the cache is only the fallback.
 // Live agency data (NOAA, NWS, FEMA) is never cached here: the page keeps its own clearly labelled last-check snapshot.
-var CACHE = 'beacon-shell-v26';
+var CACHE = 'beacon-shell-v27';
 var SHELL = ['./', 'index.html', 'style.css', 'logic.js', 'i18n.js', 'demo.js', 'stress-lab.js', 'app.js', 'vendor/qrcode.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'vendor/leaflet.css', 'vendor/leaflet.js'];

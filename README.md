@@ -170,7 +170,7 @@ Spanish flood terms follow the agencies' own Spanish: NWS *vigilancia* / *aviso*
 
 The risk rules use published NWS and FEMA thresholds, not generated judgments, and the app calls no generation service at runtime.
 
-AI coding tools wrote most of the code and tests under solo human direction. Every flood-level rule, replay calculation, and test check is deterministic and verified by the automated suite.
+AI coding tools wrote most of the code and tests. Every flood-level rule, replay calculation, and test check is deterministic and verified by the automated suite.
 
 ## License
 
