@@ -10,7 +10,7 @@ Steps (the README's own words):
      (0-4, or the honest '?' state), gauges are listed, no 'could not find' error.
   2. Open ?demo=willamette -> replay banner opens straight from the URL, crest level 4 with the lead-time box.
   3. Toggle English/Espanol with the header buttons -> <html lang>, aria-pressed and the visible strings switch
-     (no English level/tagline left in the Spanish UI and vice versa), and the choice survives into step 2's URL.
+     (no English level names left in the Spanish UI and vice versa), and the choice survives into step 2's URL.
 Each step: no page errors, no console errors, no horizontal overflow, axe serious/critical 0 (when axe is available).
 """
 import json, os, sys
@@ -19,7 +19,6 @@ import live_regression as L
 from playwright.sync_api import sync_playwright
 
 ADDR = '97214'  # Portland ZIP: an OR ZIP other than the Portland default, so the place must change
-TAG = {'en': 'Live flood & heat risk for your Willamette Valley street, in plain language.'}
 
 def main():
     srv = None
@@ -70,12 +69,9 @@ def main():
                 page.click('.lang button[data-lang=%s]' % want); page.wait_for_timeout(500); t = L.snap(page)
                 st = page.evaluate("""() => ({lang: document.documentElement.lang,
                     pressed: [...document.querySelectorAll('.lang button')].map(b => b.dataset.lang + ':' + b.getAttribute('aria-pressed')).join(' '),
-                    tagline: document.querySelector('[data-i18n=tagline]').textContent.trim(),
                     url: location.search, hero: document.getElementById('hero').innerText})""")
                 check(tag + ' step 3: toggle to %s sets <html lang> + aria-pressed' % want, st['lang'] == want and ('%s:true' % want) in st['pressed'], st)
                 check(tag + ' step 3: %s level name during replay (%s)' % (want, t['name']), t['name'] == L.LEVELS[want][int(t['num'])] if t['num'].isdigit() else True, t)
-                tagline_ok = (st['tagline'] == TAG['en']) if want == 'en' else (st['tagline'] and st['tagline'] != TAG['en'])
-                check(tag + ' step 3: tagline in %s' % want, tagline_ok, st['tagline'])
                 leak = [w for w in L.LEVELS['es' if want == 'en' else 'en'] if w in st['hero'] and w not in L.LEVELS[want]]
                 check(tag + ' step 3: no %s level words left in the %s hero' % ('es' if want == 'en' else 'en', want), not leak, leak)
                 check(tag + ' step 3: still in the replay after toggling to %s' % want, 'demo=willamette' in st['url'] and t['bannerShown'], st['url'])

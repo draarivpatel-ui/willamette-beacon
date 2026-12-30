@@ -234,3 +234,13 @@ test('29. stress lab range and interactive chart stay accessible', () => {
   assert.ok(!/class="lab-pt[^"]*"[^>]*(tabindex|role="button")/.test(lab), 'small chart markers must not be separate interactive controls');
   assert.ok(!/class="lab-pt[^"]*"[^>]*aria-label=/.test(lab), 'decorative chart markers must not carry prohibited ARIA labels');
 });
+
+test('30. no tagline under the h1 title and no eyebrow label above it (hard rule)', () => {
+  const i18nSrc = read('i18n.js');
+  assert.ok(!html.includes('data-i18n="tagline"'), 'index.html must not carry a tagline element under the h1');
+  assert.ok(!/class="tag"/.test(html), 'index.html must not use the .tag class (tagline under title)');
+  assert.ok(!/^[^\n]*\.tag\s*\{/m.test(css), 'style.css must not define a .tag rule');
+  assert.ok(!/\btagline\s*:/.test(i18nSrc), 'i18n.js must not define a tagline key');
+  // The h1 must be immediately followed by the closing </div> of .brand (no <p> tagline between them).
+  assert.match(html, /<h1>Willamette Beacon<\/h1>\s*<\/div>/, 'h1 must not be followed by a tagline element');
+});

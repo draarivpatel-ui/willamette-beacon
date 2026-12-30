@@ -24,7 +24,6 @@ button { font: inherit; cursor: pointer; }
 .brand { display: flex; gap: 12px; align-items: center; }
 .logo { font-size: 34px; color: #ffb703; text-shadow: 0 0 18px rgba(255,183,3,.7); }
 h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); letter-spacing: -.01em; }
-.tag { margin: 2px 0 0; color: #c9dbe5; font-size: 14px; }
 .lang button { background: transparent; color: #fff; border: 1px solid #5d7a8b; padding: 6px 10px; border-radius: 8px; min-width: 44px; min-height: 44px; }
 .lang button[aria-pressed="true"] { background: #fff; color: var(--navy); }
 
@@ -154,7 +153,7 @@ main { padding: 8px clamp(16px, 4vw, 40px) 24px; }
   .grid { grid-template-columns: 1fr; grid-template-areas: "zone" "actions" "alerts" "wx" "rivers" "map" "help" "how" "lab"; }
   .c-map, #map { min-height: 300px; }
   .rivers { grid-template-columns: 1fr; }
-  .top { padding: 14px 16px; } .logo { font-size: 28px; } .tag { font-size: 13px; }
+  .top { padding: 14px 16px; } .logo { font-size: 28px; }
   #addr { flex-basis: 100%; } #searchForm button { flex: 1 1 auto; }
   .hero { grid-template-columns: auto 1fr; }
   .hero .ghost { grid-column: 1 / -1; }
@@ -185,7 +184,7 @@ main { padding: 8px clamp(16px, 4vw, 40px) 24px; }
   #labCard { display: none !important; }  /* the stress lab is screen-only; the printed page stays a 1-page plan */
   body:not(.print-plan) { background: #fff; color: #000; }
   body:not(.print-plan) .top { background: #fff; color: #000; border-bottom: 1px solid #999; }
-  body:not(.print-plan) .tag, body:not(.print-plan) .place, body:not(.print-plan) .foot { color: #000; }
+  body:not(.print-plan) .place, body:not(.print-plan) .foot { color: #000; }
   body:not(.print-plan) .hero { background: #fff !important; color: #000; border: 1px solid #999; }
   body:not(.print-plan) .hero .dial, body:not(.print-plan) .drivers li { background: #fff; color: #000; border-color: #999; text-shadow: none; }
   body:not(.print-plan) .grid { display: block; }
