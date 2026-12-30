@@ -17,7 +17,7 @@ Built for **WarriorHacks 2.0** (Hackathon track): *"Create a project that solves
 2. Enter any Portland metro address or ZIP, or open https://aariv.xyz/willamette-beacon/?demo=willamette for the Willamette River flood replay.
 3. Toggle English/Español; every string has a Spanish twin.
 4. On the replay page, scroll to the **Stress and lead-time lab**: five stress scenarios compared side by side, the Willamette backtest with distance and floodplain sliders, digest-stamped exports, and the in-page self-test runner.
-5. Run `node logic.test.js` (45 unit tests), `node tests/dom-smoke.test.js` (32 checks), `node tests/static-integrity.test.js` (3 checks) and `node tests/stress-lab.test.js` (328 checks): 408 Node checks in total (`npm test` runs the same Node suites), plus the headless-Chromium suites in `tests/` (listed under Testing). GitHub Actions runs the unit tests and every stubbed browser suite on each push.
+5. Run `node logic.test.js` (47 unit tests), `node tests/dom-smoke.test.js` (32 checks), `node tests/static-integrity.test.js` (3 checks) and `node tests/stress-lab.test.js` (328 checks): 410 Node checks in total (`npm test` runs the same Node suites), plus the headless-Chromium suites in `tests/` (listed under Testing). GitHub Actions runs the unit tests and every stubbed browser suite on each push.
 
 Honest limits: live data comes from public NOAA/NWS/FEMA services and can lag, rate-limit or fail (the page then says *"Could not check everything"*); the browser suites run in headless Chromium only, not on real phones or Safari. In the lab, the SHA-256 digest is tamper-evident, not a signature (anyone can recompute it), the 48-hour outlook lead time is hindsight (the NWS forecasts are not archived in the app), and the replay's Flood Warning is a re-created example, not an archived NWS product.
 
@@ -106,7 +106,7 @@ I built Willamette Beacon so you can type one address and get all five combined 
 git clone https://github.com/draarivpatel-ui/willamette-beacon.git
 cd willamette-beacon
 python3 -m http.server 8000      # then open http://localhost:8000
-node logic.test.js               # 45 unit tests for the risk logic
+node logic.test.js               # 47 unit tests for the risk logic
 pip install playwright && python3 -m playwright install chromium
 python3 tests/dom_search_map_test.py   # or any other tests/*.py (see Testing)
 ```
@@ -122,8 +122,8 @@ logic.test.js   unit tests (node logic.test.js)
 stress-lab.js   the stress lab: scenario engine, Willamette backtester, SHA-256 exporter, #bb= codec (browser + Node)
 i18n.js         English + Spanish strings
 demo.js         synthetic Willamette flood planning scenario for the replay mode
-tests/stress-lab.test.js  326 Node checks for the lab (scenarios, codec, digests, hostile inputs)
-tests/dom-smoke.test.js   29 Node DOM-source checks (metadata, controls, accessibility rules, no dashes)
+tests/stress-lab.test.js  328 Node checks for the lab (scenarios, codec, digests, hostile inputs)
+tests/dom-smoke.test.js   32 Node DOM-source checks (metadata, controls, accessibility rules, no dashes)
 vendor/qrcode.js  QR code generator for the printable plan (qrcode-generator 1.4.4, MIT, Kazuhiko Arase)
 vendor/leaflet.css and vendor/leaflet.js  Leaflet 1.9.4, self-hosted unchanged with SRI (BSD-2-Clause)
 og-image.png    link-preview image
@@ -139,7 +139,7 @@ Spanish flood terms follow the agencies' own Spanish: NWS *vigilancia* / *aviso*
 
 ## Testing
 
-- `node logic.test.js`: **45 unit tests, all passing** (flood categories incl. missing/-9999 values, feet-to-flood-stage, what each gauge card may say, forecast crest, distance and floodplain discounting, heat index and NWS Portland thresholds, misaligned NWS grid intervals, rain prorating, impossible heat-index inputs and invalid coordinates failing closed to null, "never a false all-clear", Willamette replay never peeking into the future, the replay's lead-time numbers (with and without look-ahead), checklist escalation, the family plan choosing the nearest in-range gauge that has an official flood stage, and the offline fallback only reusing a saved check for the same spot (within 1.5 km) from the last 72 hours). The test file also checks that the test count shown in the app's "How it works" panel matches.
+- `node logic.test.js`: **47 unit tests, all passing** (flood categories incl. missing/-9999 values, feet-to-flood-stage, what each gauge card may say, forecast crest, distance and floodplain discounting, heat index and NWS Portland thresholds, misaligned NWS grid intervals, rain prorating, impossible heat-index inputs and invalid coordinates failing closed to null, "never a false all-clear", Willamette replay never peeking into the future, the replay's lead-time numbers (with and without look-ahead), checklist escalation, the family plan choosing the nearest in-range gauge that has an official flood stage, and the offline fallback only reusing a saved check for the same spot (within 1.5 km) from the last 72 hours). The test file also checks that the test count shown in the app's "How it works" panel matches.
 - `node tests/dom-smoke.test.js` (32 checks): HTML metadata and CSP, replay controls, hero/map/card IDs, accessibility and tap-target rules, the service-worker shell list, core risk logic, the in-app AI coding disclosure, no em/en dashes and no personal-email leaks anywhere in the tracked files.
 - `node tests/stress-lab.test.js` (328 checks): the stress lab end to end. SHA-256 known-answer vectors and padding-boundary checks against Node's crypto, canonical-JSON stability, the full scenario x distance x FEMA-answer matrix (15.0 km counts, 15.01 km does not; outside-floodplain discounts only when FEMA answers), every replay index's stage read with no look-ahead, the exact 60 h / 108 h lead times, one canonical digest shared by the page fingerprint and all three exports, verify/tamper catching a flipped field, `#bb=` round-trips for every scenario x zone combination, and a hostile-input battery.
 - `node tests/static-integrity.test.js` (3 checks): DOM id uniqueness, ARIA reference integrity, local-only runtime assets, and print CSS rules.
@@ -167,8 +167,8 @@ Spanish flood terms follow the agencies' own Spanish: NWS *vigilancia* / *aviso*
 
 The risk rules use published NWS and FEMA thresholds, not generated judgments, and the app calls no generation service at runtime.
 
-AI coding tools wrote most of the code and tests under Aariv's direction; every flood-level rule, replay calculation, and test check is deterministic and verified by the automated suite.
+AI coding tools wrote most of the code and tests under solo human direction. Every flood-level rule, replay calculation, and test check is deterministic and verified by the automated suite.
 
 ## License
 
-MIT © 2026 Aariv Patel
+MIT License (see LICENSE)

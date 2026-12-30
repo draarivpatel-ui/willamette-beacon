@@ -141,6 +141,19 @@ t('offline snapshot only stands in for the same spot while recent', () => {
   assert.strictEqual(L.snapshotUsable(null, 45.5, -122.6, now).reason, 'none');
   assert.strictEqual(L.snapshotUsable({ lat: 45.5 }, 45.5, -122.6, now).reason, 'none');
 });
+t('offline snapshot fails closed on non-numeric or non-finite savedAt', () => {
+  const now = Date.UTC(2026, 9, 10, 20);
+  const base = { lat: 45.5152, lon: -122.6784 };
+  ['y', {}, [], true, '2026-10-10'].forEach((bad) => {
+    const r = L.snapshotUsable({ ...base, savedAt: bad }, 45.5152, -122.6784, now);
+    assert.strictEqual(r.ok, false, 'savedAt=' + JSON.stringify(bad) + ' must not be ok');
+  });
+  [NaN, Infinity, -Infinity].forEach((bad) => {
+    const r = L.snapshotUsable({ ...base, savedAt: bad }, 45.5152, -122.6784, now);
+    assert.strictEqual(r.ok, false, 'savedAt=' + bad + ' must not be ok');
+  });
+  assert.strictEqual(L.snapshotUsable({ ...base, savedAt: now - 3 * 36e5 }, 45.5152, -122.6784, now).ok, true, 'valid savedAt still works');
+});
 t('replay lead time: observed-only never uses look-ahead; outlook is earlier', () => {
   const s = [[0, 8], [36e5, 16], [2 * 36e5, 19], [3 * 36e5, 26], [4 * 36e5, 30.8], [5 * 36e5, 28]];
   const r = L.replayLeadTimes(s, cats);
@@ -254,6 +267,18 @@ t('hourly heat index skips hours with out-of-range grid values instead of emitti
   assert.strictEqual(hi.length, 1, 'only the first hour has a valid humidity');
   assert.strictEqual(hi[0].v, L.heatIndexF(35 * 9 / 5 + 32, 50));
   hi.forEach((h) => assert.strictEqual(typeof h.v, 'number', 'no null values in the series'));
+});
+t('hourly heat index terminates on non-finite or huge hours', () => {
+  const now = Date.parse('2026-07-10T18:00:00Z');
+  const T = [{ validTime: '2026-07-10T18:00:00+00:00/PT6H', value: 35 }];
+  const RH = [{ validTime: '2026-07-10T18:00:00+00:00/PT1H', value: 50 }];
+  [Infinity, 1e308, NaN, 'abc', null, undefined].forEach((bad) => {
+    const hi = L.hourlyHeatIndex(T, RH, now, bad);
+    assert.ok(Array.isArray(hi), 'hours=' + bad + ' returns an array');
+    assert.ok(hi.length <= 720, 'hours=' + bad + ' is capped, got ' + hi.length);
+  });
+  assert.strictEqual(L.hourlyHeatIndex(T, RH, now, 6).length, 1, 'valid hours unchanged');
+  assert.strictEqual(L.hourlyHeatIndex(T, RH, now, 0).length, 1, 'zero hours falls back to default 72 like before');
 });
 t('distanceKm returns null for invalid coordinates and keeps valid ones numeric', () => {
   assert.strictEqual(L.distanceKm(91, 0, 0, 0), null, 'lat above 90');

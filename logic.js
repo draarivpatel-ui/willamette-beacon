@@ -231,7 +231,10 @@
   // NWS grid intervals differ between fields, so each hour is sampled separately instead of pairing by index.
   function hourlyHeatIndex(tempC, rh, nowMs, hours) {
     var out = [], h0 = Math.floor(nowMs / 36e5) * 36e5;
-    for (var h = 0; h < (hours || 72); h++) {
+    var n = hours || 72;
+    // Fail closed on non-finite or absurd hour counts so the loop always terminates.
+    if (typeof n !== 'number' || !isFinite(n)) n = 72; else if (n > 720) n = 720;
+    for (var h = 0; h < n; h++) {
       var t = h0 + h * 36e5 + 1, c = valueAt(tempC, t), r = valueAt(rh, t);
       if (c == null || r == null) continue;
       var hi = heatIndexF(c * 9 / 5 + 32, r);
@@ -336,7 +339,7 @@
   // Offline fallback: a saved snapshot may stand in for live data only for (nearly) the same spot and only while it is recent.
   // Returns { ok, ageH, reason } so the UI can say exactly why an old snapshot was or wasn't used.
   function snapshotUsable(snap, lat, lon, nowMs, maxKm, maxHours) {
-    if (!snap || snap.lat == null || snap.lon == null || !snap.savedAt) return { ok: false, reason: 'none' };
+    if (!snap || snap.lat == null || snap.lon == null || typeof snap.savedAt !== 'number' || !isFinite(snap.savedAt)) return { ok: false, reason: 'none' };
     var km = distanceKm(snap.lat, snap.lon, lat, lon), ageH = (nowMs - snap.savedAt) / 36e5;
     // An uncomputable distance (invalid coordinates on either side) is not "near": fail closed.
     if (km == null || !(km <= (maxKm || 1.5))) return { ok: false, reason: 'far', ageH: ageH };
