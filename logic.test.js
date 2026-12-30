@@ -247,6 +247,27 @@ t('NWS events Portland sees get sensible levels and hazards (table)', () => {
   const r = L.overallRisk({ alerts: [{ event: 'Dense Fog Advisory' }] });
   assert.strictEqual(r.drivers[0].label, 'Dense Fog Advisory', 'drivers keep the NWS event name as label');
 });
+t('alertLevel: prototype-chain severity keys return a number, never a function or object', () => {
+  // A malformed CAP feed or hand-edited localStorage snapshot must not read Object.prototype
+  // members (constructor, __proto__, toString, ...) as a severity level. Before the fix,
+  // severity='constructor' returned the Object constructor FUNCTION, which poisoned overallRisk
+  // (level became a function) and collapsed buildChecklist to NaN -- every NaN >= n comparison
+  // is false, silently dropping ALL flood evacuation actions. The hasOwnProperty guard makes
+  // these read as undefined, so the (sev || 1) fallback yields the baseline level 1.
+  // 'Flood Advisory' has no "warning"/"watch" in the event text, so the severity lookup is reached.
+  ['constructor', '__proto__', 'toString', 'valueOf', 'hasOwnProperty', 'prototype'].forEach((sev) => {
+    const lvl = L.alertLevel({ event: 'Flood Advisory', severity: sev });
+    assert.strictEqual(typeof lvl, 'number', 'severity=' + sev + ' returns a number, got ' + typeof lvl);
+    assert.strictEqual(lvl, 1, 'severity=' + sev + ' flood advisory stays at baseline 1 (not ' + lvl + ')');
+  });
+  // The evacuation checklist must still include the baseline flood actions, not collapse to empty.
+  const risk = L.overallRisk({ alerts: [{ event: 'Flood Advisory', severity: 'constructor' }] });
+  assert.strictEqual(typeof risk.level, 'number', 'overallRisk level is a number, not a function');
+  const checklist = L.buildChecklist(risk, null);
+  ['go_bag', 'docs_up', 'car_high'].forEach((id) => {
+    assert.ok(checklist.includes(id), 'checklist still includes ' + id + ' with poisoned severity (got: ' + JSON.stringify(checklist) + ')');
+  });
+});
 t('heat index rejects impossible physical inputs instead of computing a number', () => {
   assert.strictEqual(L.heatIndexF(-999, 50), null, 'sentinel temperature');
   assert.strictEqual(L.heatIndexF(90, -999), null, 'sentinel humidity');

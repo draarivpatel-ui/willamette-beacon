@@ -273,6 +273,19 @@ test('csv: a leading quote-injected formula still gets escaped', () => {
   assert.equal(SL.csvCell('=1+1,"x"'), '"\'=1+1,""x"""');
 });
 
+test('csv: full-width formula leads (U+FF1D/FF0B/FF0D/FF20) are quote-prefixed', () => {
+  // Defense-in-depth: major spreadsheet apps do not execute full-width leads, but the audit
+  // brief lists these codepoints, so they get the same leading-quote treatment as ASCII.
+  assert.equal(SL.csvCell('\uFF1D1+1'), "'\uFF1D1+1");   // full-width equals
+  assert.equal(SL.csvCell('\uFF0B1+1'), "'\uFF0B1+1");   // full-width plus
+  assert.equal(SL.csvCell('\uFF0D2.5'), "'\uFF0D2.5");   // full-width minus
+  assert.equal(SL.csvCell('\uFF20SUM(1)'), "'\uFF20SUM(1)"); // full-width at
+  // Also behind leading whitespace / ZWSP / BOM, matching the ASCII behavior.
+  assert.equal(SL.csvCell(' \uFF1D1+1'), "' \uFF1D1+1");
+  assert.equal(SL.csvCell('\u200B\uFF1D1+1'), "'\u200B\uFF1D1+1");
+  assert.equal(SL.csvCell('\uFEFF\uFF0B1'), "'\uFEFF\uFF0B1");
+});
+
 // ---------------- scenario engine ----------------
 test('scenario willamette-2024-portland: level 4 through the real pipeline', () => {
   const r = SL.runScenario('willamette-2024-portland', {});

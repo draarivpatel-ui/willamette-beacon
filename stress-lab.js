@@ -428,7 +428,7 @@
   // get a leading quote so a hostile label can't turn a downloaded CSV into a command.
   function csvCell(v) {
     var s = v == null ? '' : String(v);
-    if (/^[\s\u0085\u180E\u200B\u200C\u200D\u2060\uFEFF]*[=+\-@\t\r]/.test(s)) s = "'" + s;
+    if (/^[\s\u0085\u180E\u200B\u200C\u200D\u2060\uFEFF]*[=+\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]/.test(s)) s = "'" + s;
     if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
     return s;
   }
@@ -617,7 +617,9 @@
     });
     add('t12', function () {
       return csvCell('=CMD()') === "'=CMD()" && csvCell('+1') === "'+1" && csvCell('-2') === "'-2" &&
-        csvCell('@x') === "'@x" && csvCell('\tbad') === "'\tbad";
+        csvCell('@x') === "'@x" && csvCell('\tbad') === "'\tbad" &&
+        csvCell('\uFF1D1+1') === "'\uFF1D1+1" && csvCell('\uFF0B1') === "'\uFF0B1" &&
+        csvCell('\uFF0D2') === "'\uFF0D2" && csvCell('\uFF20x') === "'\uFF20x";
     });
     add('t13', function () {
       var b = briefFor(DEFAULT_STATE, 'en');

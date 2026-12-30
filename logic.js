@@ -117,7 +117,8 @@
     if (/flash flood emergency|tornado warning|hurricane warning|extreme wind|excessive heat warning|extreme heat warning/.test(ev)) return 4;
     if (/warning/.test(ev)) return 3;
     if (/watch/.test(ev)) return 2;
-    var sev = { Extreme: 4, Severe: 3, Moderate: 2, Minor: 1 }[a.severity];
+    var SEV_LEVEL = { Extreme: 4, Severe: 3, Moderate: 2, Minor: 1 };
+    var sev = Object.prototype.hasOwnProperty.call(SEV_LEVEL, a.severity) ? SEV_LEVEL[a.severity] : undefined;
     // Routine NWS products ship CAP severity "Moderate" on ordinary days (Special Weather
     // Statement, Dense Fog/Wind/Winter Weather advisories), so raw severity alone must not lift
     // them to "Get ready". Only hazards this beacon exists for may ride severity past 1.
