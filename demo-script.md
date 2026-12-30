@@ -28,7 +28,7 @@
 | 6 | 1:24-1:40 | Click **Make a printable family flood plan**. Type a meeting place, e.g. `Neighborhood library`. Click **Print / save as PDF**, show the preview | "This makes a one-page family flood plan for the fridge: our flood zone, the river gauge to watch, what to do at each level, and a QR code back to the live page. What I type stays in my browser." | UX |
 | 7 | 1:40-1:54 | DevTools device mode, 390 px. Network → Offline. Reload. Point at the white "Offline" note with the time | "Storms knock out the signal. It installs like an app, and with no connection it shows my last check for this same spot, labeled with when it was taken. It never pretends that's live." | Feasibility, UX |
 | 8 | 1:54-2:22 | Tab 5. Drag the slider all the way left (Dec 10, 2024), press **Play the flood**. It runs about 22 seconds to Dec 26. Let it play | "Replay Willamette flood loads a synthetic planning scenario for December 2024. December 10th: All clear. The app's 48-hour outlook here is what the river actually did, and it's labeled that way. By the 17th it hits Danger, with an example warning, while the river is still rising. Even with no look-ahead at all, it reaches Danger sixty hours before the crest." | Impact |
-| 9 | 2:22-2:34 | Tab 7: run `node logic.test.js` (ends "38 tests passed"), then tab 6, the repo | "It's a static site on GitHub Pages: no server, no API keys, nothing to pay for. The risk rules are pure functions with thirty-eight unit tests, and every source fails safely." | Feasibility, Craft |
+| 9 | 2:22-2:34 | Tab 7: run `node logic.test.js` (ends "45 tests passed"), then tab 6, the repo | "It's a static site on GitHub Pages: no server, no API keys, nothing to pay for. The risk rules are pure functions with forty-five unit tests, and every source fails safely." | Feasibility, Craft |
 | 10 | 2:34-2:40 | Back to tab 4, the live page | "Next: push alerts and more languages. Willamette Beacon: know your risk, know what to do." | Close |
 
 **If you run long:** show only one tab in shot 2 (−6 s); skip typing in shot 6 (−4 s); stop the replay at Dec 20 instead of letting it reach Dec 26 (the narration already fits). Keep the total over 2:00.
@@ -38,7 +38,7 @@
 ### Facts behind the narration
 - Crest 30.8 ft at about 12:00 AM PST Dec 20, 2024 (synthetic planning scenario); shown in the app's replay banner and in demo.js.
 - Replay levels (from logic.js on the bundled scenario): level 0 from Dec 10, rising through action and minor stages, level 4 Danger from Dec 17 ~12 PM PST (stage 25.1 ft), crest 30.8 ft at Dec 20 12:00 AM PST, falling back down through Dec 26.
-- 38 unit tests: `node logic.test.js` → "38 tests passed", plus the headless-Chromium suites in `tests/`.
+- 45 unit tests: `node logic.test.js` → "45 tests passed", plus the headless-Chromium suites in `tests/`.
 - Lead time (shown in the app's replay lead-time box, computed by `logic.replayLeadTimes` through the app's own level pipeline): with **no look-ahead**, Danger at Dec 17, 2024, 12:00 PM PST (stage 25.1 ft), **60 hours (2.5 days) before the crest**. With the 48-hour hindsight outlook, Danger at Dec 15, 12:00 PM PST, 108 hours (4.5 days) before. Say the 60-hour number; if you mention 108, say it is hindsight.
 
 ## Screenshot list (Devpost gallery)
@@ -53,6 +53,6 @@ Devpost recommends a 3:2 ratio for gallery images, so set the window to **1440 �
 | 5 | Spanish on a phone | DevTools device mode 390 px → https://aariv.xyz/willamette-beacon/?lang=es → top of page | Bilingual, mobile (UX, Impact) |
 | 6 | Offline mode on a phone | After #5, Network → Offline → reload → the white "Sin conexión" / "Offline" note with the time and age | Works when the signal drops (Feasibility, UX) |
 | 7 | Family flood plan | Live page → **Make a printable family flood plan** → fill a field or two → screenshot the dialog, then the print preview (or the saved PDF) | Practical takeaway (UX) |
-| 8 | (Optional) Tests | Terminal: `node logic.test.js` showing "38 tests passed" | Code quality (Craft) |
+| 8 | (Optional) Tests | Terminal: `node logic.test.js` showing "45 tests passed" | Code quality (Craft) |
 
 Upload #1 first so it leads the gallery.

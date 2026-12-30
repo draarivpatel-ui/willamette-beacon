@@ -244,3 +244,22 @@ test('30. no tagline under the h1 title and no eyebrow label above it (hard rule
   // The h1 must be immediately followed by the closing </div> of .brand (no <p> tagline between them).
   assert.match(html, /<h1>Willamette Beacon<\/h1>\s*<\/div>/, 'h1 must not be followed by a tagline element');
 });
+
+test('31. footer discloses AI coding tools in the app itself, wired for EN and ES', () => {
+  const foot = html.slice(html.indexOf('<footer'));
+  assert.ok(foot.includes('AI coding tools wrote most of the code and tests under solo human direction.'), 'footer missing the AI coding disclosure sentence');
+  assert.ok(foot.includes('data-i18n="ai_disclosure"'), 'footer disclosure must carry data-i18n="ai_disclosure" for EN/ES parity');
+  const i18nSrc = read('i18n.js');
+  assert.equal((i18nSrc.match(/ai_disclosure\s*:/g) || []).length, 2, 'ai_disclosure must be defined once in en and once in es');
+});
+
+test('32. service worker precache covers every shell file on disk and versions its cache', () => {
+  const m = sw.match(/var SHELL = \[([\s\S]*?)\];/);
+  assert.ok(m, 'sw.js SHELL array not found');
+  const files = m[1].split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+  assert.ok(files.length >= 14, 'SHELL unexpectedly small: ' + files.length);
+  files.forEach((f) => {
+    assert.ok(fs.existsSync(path.join(ROOT, f)), 'precache entry missing on disk: ' + f);
+  });
+  assert.match(sw, /var CACHE = 'beacon-shell-v\d+';/, 'cache name must stay versioned');
+});

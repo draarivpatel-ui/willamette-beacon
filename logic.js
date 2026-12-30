@@ -6,6 +6,9 @@
   // Source: https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml
   function heatIndexF(T, RH) {
     if (typeof T !== 'number' || typeof RH !== 'number' || !isFinite(T) || !isFinite(RH)) return null;
+    // Physical ranges only: sentinel values (-999) and impossible humidity (below 0 or above 100
+    // percent) return null, never a numeric "heat index" that could flow into a risk level.
+    if (T < -100 || T > 200 || RH < 0 || RH > 100) return null;
     var simple = 0.5 * (T + 61.0 + ((T - 68.0) * 1.2) + (RH * 0.094));
     if ((simple + T) / 2 < 80) return Math.round(simple * 10) / 10;
     var HI = -42.379 + 2.04901523 * T + 10.14333127 * RH - 0.22475541 * T * RH
@@ -97,7 +100,8 @@
     // treatment as a FEMA outage (unknown): they must not lower a river flood level.
     var inPlain = !zoneInfo || zoneInfo.key === 'unknown' || zoneInfo.key === 'undetermined' || zoneInfo.key === 'nodata' || zoneInfo.sfha || zoneInfo.key === 'moderate';
     function adj(c) { if (!c) return c; var i = CAT_ORDER.indexOf(c); return inPlain || i <= 0 ? c : CAT_ORDER[i - 1]; }
-    return (gauges || []).filter(function (g) { return g.km <= (maxKm || 15) && g.category && g.category !== 'unknown'; })
+    // A gauge with no valid distance (null or NaN km) is never "close", so it is excluded, not counted.
+    return (gauges || []).filter(function (g) { return g.km != null && g.km <= (maxKm || 15) && g.category && g.category !== 'unknown'; })
       .map(function (g) { return { name: g.name, category: adj(g.category), forecastCategory: adj(g.forecastCategory) }; });
   }
 
@@ -135,6 +139,9 @@
 
   // Combine everything into one signal. Returns {level, drivers:[{hazard, level, why}]}
   function overallRisk(input) {
+    // Fail closed on misuse: a null or non-object input means no source could be read, so the result
+    // reads "could not check everything" (incomplete) instead of throwing or claiming all-clear.
+    if (!input || typeof input !== 'object' || Array.isArray(input)) input = { missing: ['alerts', 'rivers', 'weather'] };
     var drivers = [];
     (input.alerts || []).forEach(function (a) {
       drivers.push({ hazard: alertHazard(a), level: alertLevel(a), source: 'alert', label: a.event });
@@ -159,13 +166,17 @@
     return { level: level, drivers: drivers, incomplete: missing.length > 0, missing: missing };
   }
 
-  // Haversine distance in km
+  // Haversine distance in km. Valid WGS84 coordinates only: anything else (NaN, Infinity, non-numbers,
+  // |lat| above 90, |lon| above 180) returns null so callers fail closed instead of comparing a bogus number.
   function distanceKm(lat1, lon1, lat2, lon2) {
+    if (typeof lat1 !== 'number' || typeof lon1 !== 'number' || typeof lat2 !== 'number' || typeof lon2 !== 'number' ||
+        !isFinite(lat1) || !isFinite(lon1) || !isFinite(lat2) || !isFinite(lon2) ||
+        Math.abs(lat1) > 90 || Math.abs(lat2) > 90 || Math.abs(lon1) > 180 || Math.abs(lon2) > 180) return null;
     var R = 6371, toR = Math.PI / 180;
     var dLat = (lat2 - lat1) * toR, dLon = (lon2 - lon1) * toR;
     var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
       Math.cos(lat1 * toR) * Math.cos(lat2 * toR) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    return 2 * R * Math.asin(Math.sqrt(s));
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
   }
 
   // Linear trend (ft/hour) over the last `hours` of a series [{t:ms, v:number}]
@@ -223,7 +234,10 @@
     for (var h = 0; h < (hours || 72); h++) {
       var t = h0 + h * 36e5 + 1, c = valueAt(tempC, t), r = valueAt(rh, t);
       if (c == null || r == null) continue;
-      out.push({ t: t - 1, v: heatIndexF(c * 9 / 5 + 32, r) });
+      var hi = heatIndexF(c * 9 / 5 + 32, r);
+      // Grid values outside the physical ranges (for example humidity above 100) skip the hour
+      // instead of pushing a null that could poison a Math.max downstream.
+      if (hi != null) out.push({ t: t - 1, v: hi });
     }
     return out;
   }
@@ -324,7 +338,8 @@
   function snapshotUsable(snap, lat, lon, nowMs, maxKm, maxHours) {
     if (!snap || snap.lat == null || snap.lon == null || !snap.savedAt) return { ok: false, reason: 'none' };
     var km = distanceKm(snap.lat, snap.lon, lat, lon), ageH = (nowMs - snap.savedAt) / 36e5;
-    if (!(km <= (maxKm || 1.5))) return { ok: false, reason: 'far', ageH: ageH };
+    // An uncomputable distance (invalid coordinates on either side) is not "near": fail closed.
+    if (km == null || !(km <= (maxKm || 1.5))) return { ok: false, reason: 'far', ageH: ageH };
     if (ageH < 0 || ageH > (maxHours || 72)) return { ok: false, reason: 'old', ageH: ageH };
     return { ok: true, ageH: Math.round(ageH * 10) / 10 };
   }

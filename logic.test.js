@@ -234,6 +234,63 @@ t('NWS events Portland sees get sensible levels and hazards (table)', () => {
   const r = L.overallRisk({ alerts: [{ event: 'Dense Fog Advisory' }] });
   assert.strictEqual(r.drivers[0].label, 'Dense Fog Advisory', 'drivers keep the NWS event name as label');
 });
+t('heat index rejects impossible physical inputs instead of computing a number', () => {
+  assert.strictEqual(L.heatIndexF(-999, 50), null, 'sentinel temperature');
+  assert.strictEqual(L.heatIndexF(90, -999), null, 'sentinel humidity');
+  assert.strictEqual(L.heatIndexF(90, 150), null, 'humidity above 100 percent');
+  assert.strictEqual(L.heatIndexF(90, -5), null, 'negative humidity');
+  assert.strictEqual(L.heatIndexF(201, 50), null, 'temperature above 200 F');
+  assert.strictEqual(L.heatIndexF(-101, 50), null, 'temperature below -100 F');
+});
+t('heat index still accepts boundary physical values', () => {
+  [-100, 200].forEach((T) => assert.strictEqual(typeof L.heatIndexF(T, 50), 'number', 'T=' + T));
+  [0, 100].forEach((RH) => assert.strictEqual(typeof L.heatIndexF(90, RH), 'number', 'RH=' + RH));
+});
+t('hourly heat index skips hours with out-of-range grid values instead of emitting null', () => {
+  const now = Date.parse('2026-07-10T18:00:00Z');
+  const T = [{ validTime: '2026-07-10T18:00:00+00:00/PT6H', value: 35 }];
+  const RH = [{ validTime: '2026-07-10T18:00:00+00:00/PT1H', value: 50 }, { validTime: '2026-07-10T19:00:00+00:00/PT5H', value: 150 }];
+  const hi = L.hourlyHeatIndex(T, RH, now, 6);
+  assert.strictEqual(hi.length, 1, 'only the first hour has a valid humidity');
+  assert.strictEqual(hi[0].v, L.heatIndexF(35 * 9 / 5 + 32, 50));
+  hi.forEach((h) => assert.strictEqual(typeof h.v, 'number', 'no null values in the series'));
+});
+t('distanceKm returns null for invalid coordinates and keeps valid ones numeric', () => {
+  assert.strictEqual(L.distanceKm(91, 0, 0, 0), null, 'lat above 90');
+  assert.strictEqual(L.distanceKm(-91, 0, 0, 0), null, 'lat below -90');
+  assert.strictEqual(L.distanceKm(0, 181, 0, 0), null, 'lon above 180');
+  assert.strictEqual(L.distanceKm(0, -181, 0, 0), null, 'lon below -180');
+  assert.strictEqual(L.distanceKm(NaN, -122, 45, -122), null, 'NaN coordinate');
+  assert.strictEqual(L.distanceKm(Infinity, 0, 0, 0), null, 'infinite coordinate');
+  assert.strictEqual(L.distanceKm('45.5', -122, 45, -122), null, 'string coordinate');
+  const d = L.distanceKm(45.5152, -122.6784, 45.5117, -122.6694);
+  assert.strictEqual(typeof d, 'number'); assert(d > 0.5 && d < 1.2, d);
+  const anti = L.distanceKm(90, 180, -90, -180);
+  assert.strictEqual(typeof anti, 'number'); assert(isFinite(anti) && anti > 20000, anti);
+});
+t('gauges with no valid distance never count toward the risk level', () => {
+  const zone = L.floodZoneInfo('AE', null, 'T');
+  assert.deepStrictEqual(L.riskGauges([{ name: 'g', km: null, category: 'major' }], zone, 15), [], 'null km is not close');
+  assert.deepStrictEqual(L.riskGauges([{ name: 'g', km: NaN, category: 'major' }], zone, 15), [], 'NaN km is not close');
+  assert.strictEqual(L.riskGauges([{ name: 'g', km: 5, category: 'major' }], zone, 15).length, 1, 'valid km still counts');
+});
+t('offline snapshot fails closed when either coordinate is invalid', () => {
+  const now = Date.UTC(2026, 9, 10, 20);
+  const snap = { lat: 45.5152, lon: -122.6784, savedAt: now - 3 * 36e5 };
+  assert.strictEqual(L.snapshotUsable(snap, 91, 0, now).ok, false, 'invalid requested latitude');
+  assert.strictEqual(L.snapshotUsable(snap, 45.5152, 181, now).ok, false, 'invalid requested longitude');
+  assert.strictEqual(L.snapshotUsable({ ...snap, lat: 91 }, 45.5152, -122.6784, now).ok, false, 'invalid saved latitude');
+  assert.strictEqual(L.snapshotUsable(snap, 45.5152, -122.6784, now).ok, true, 'valid spot still works');
+});
+t('overall risk never throws on null or malformed input and never claims all-clear', () => {
+  [null, undefined, 42, 'x', []].forEach((bad) => {
+    const r = L.overallRisk(bad);
+    assert.strictEqual(r.level, 0, 'level for ' + String(bad));
+    assert.strictEqual(r.incomplete, true, 'incomplete for ' + String(bad));
+    assert.ok(Array.isArray(r.drivers) && r.missing.length > 0, 'shape for ' + String(bad));
+  });
+  assert.strictEqual(L.overallRisk({}).incomplete, false, 'a real empty object is still a calm complete 0');
+});
 const appCount = +(/var TEST_COUNT = (\d+);/.exec(require('fs').readFileSync(__dirname + '/app.js', 'utf8')) || [])[1];
 assert.strictEqual(appCount, n, 'app.js TEST_COUNT (shown in the "How it works" panel) must match the number of tests');
 console.log(`\n${n} tests passed`);

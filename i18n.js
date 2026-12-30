@@ -223,7 +223,8 @@ window.I18N = {
     lab_t14: '#bb= link round-trips and rejects hostile hashes',
     lab_t15: 'one digest across page, JSON, CSV and Markdown',
     lab_t16: 'digest ignores key order, catches value changes',
-    disclaimer: 'Willamette Beacon is a student project that summarizes public data. It is not an official warning system. Always follow the National Weather Service and local officials.'
+    disclaimer: 'Willamette Beacon is a student project that summarizes public data. It is not an official warning system. Always follow the National Weather Service and local officials.',
+    ai_disclosure: 'AI coding tools wrote most of the code and tests under solo human direction.'
   },
   es: {
     loading_desc: 'Consultando a NOAA, el NWS y FEMA sobre este lugar. Tarda unos segundos.',
@@ -456,6 +457,7 @@ window.I18N = {
     lab_t14: 'el enlace #bb= restaura y rechaza hashes hostiles',
     lab_t15: 'una sola huella en página, JSON, CSV y Markdown',
     lab_t16: 'la huella ignora el orden de claves y detecta cambios de valores',
-    disclaimer: 'Willamette Beacon es un proyecto estudiantil que resume datos públicos. No es un sistema oficial de alertas. Sigue siempre al Servicio Meteorológico Nacional y a las autoridades locales.'
+    disclaimer: 'Willamette Beacon es un proyecto estudiantil que resume datos públicos. No es un sistema oficial de alertas. Sigue siempre al Servicio Meteorológico Nacional y a las autoridades locales.',
+    ai_disclosure: 'Herramientas de codificación con IA escribieron la mayor parte del código y las pruebas bajo la dirección de una sola persona.'
   }
 };

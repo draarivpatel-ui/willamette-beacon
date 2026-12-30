@@ -1,0 +1,10 @@
+{
+  "name": "willamette-beacon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Live, plain-language flood and heat risk for any address in the Portland metro and Willamette Valley, built on free NOAA, NWS, and FEMA data.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node logic.test.js && node --test tests/static-integrity.test.js tests/dom-smoke.test.js tests/stress-lab.test.js"
+  }
+}

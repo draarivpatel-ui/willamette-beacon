@@ -719,6 +719,13 @@ test('hostile heatIndexF: -0 and extreme values stay numeric or null', () => {
   assert.ok(typeof L.heatIndexF(-0, 50) === 'number' || L.heatIndexF(-0, 50) === null);
   assert.ok(typeof L.heatIndexF(-50, -10) === 'number' || L.heatIndexF(-50, -10) === null);
 });
+test('hostile heatIndexF: sentinels and impossible humidity fail closed to null', () => {
+  assert.equal(L.heatIndexF(-999, 50), null);
+  assert.equal(L.heatIndexF(90, -999), null);
+  assert.equal(L.heatIndexF(90, 150), null);
+  assert.equal(L.heatIndexF(90, -5), null);
+  assert.equal(typeof L.heatIndexF(90, 100), 'number', 'RH at the 100 percent boundary stays valid');
+});
 test('hostile riverCategory: invalid stages classify unknown, never crash', () => {
   for (const s of [null, undefined, -999, -9999]) {
     assert.equal(L.riverCategory(s, CATS), 'unknown', String(s));
@@ -764,6 +771,13 @@ test('hostile overallRisk: every missing-source combo stays incomplete', () => {
     assert.equal(r.level, 0);
   }
 });
+test('hostile overallRisk: null and malformed inputs never throw and never claim all-clear', () => {
+  for (const bad of [null, undefined, 42, 'x', []]) {
+    const r = L.overallRisk(bad);
+    assert.equal(r.level, 0);
+    assert.equal(r.incomplete, true);
+  }
+});
 test('hostile floodZoneInfo: junk zones classify conservatively', () => {
   assert.equal(L.floodZoneInfo(null).key, 'unknown');
   assert.equal(L.floodZoneInfo('').key, 'unknown');
@@ -771,8 +785,11 @@ test('hostile floodZoneInfo: junk zones classify conservatively', () => {
   assert.equal(L.floodZoneInfo('AE', 'FLOODWAY').key, 'floodway');
   assert.equal(L.floodZoneInfo(123).sfha, false);
 });
-test('hostile distanceKm: NaN coordinates give NaN, callers exclude them', () => {
-  assert.ok(Number.isNaN(L.distanceKm(NaN, -122, 45, -122)));
+test('hostile distanceKm: invalid coordinates give null and callers exclude them', () => {
+  assert.equal(L.distanceKm(NaN, -122, 45, -122), null);
+  assert.equal(L.distanceKm(91, 0, 0, 0), null);
+  assert.equal(L.distanceKm(0, 181, 0, 0), null);
+  assert.deepEqual(L.riskGauges([{ name: 'g', km: null, category: 'major' }], L.floodZoneInfo('AE', null, 'T'), 15), []);
   assert.equal(L.kmToMi(null), null);
 });
 test('hostile replayAt: never returns a stage from the future', () => {

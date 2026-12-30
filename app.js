@@ -30,7 +30,7 @@
 
   var REFRESH_MS = 15 * 60e3, STALE_H = 6, RISK_KM = 15;
   // Number of unit tests in logic.test.js (that test file fails if this goes out of date).
-  var TEST_COUNT = 38;
+  var TEST_COUNT = 45;
   var WAIT_NOTE_MS = window.__BEACON_WAIT_MS || 5000;   // when the 'still waiting on …' line appears (tests shorten it)
   var DEMO_CREST = DEMO.nowMs;
   // Replay point: inside FEMA Zone AE next to the Willamette in Portland (checked against the NFHL), so the replay shows the full escalation.
@@ -117,7 +117,7 @@
       // "NaN mi away"; malformed entries are dropped here so they can't reach the UI or the map.
       var list = (r.gauges || []).map(function (g) {
         g.km = L_.distanceKm(lat, lon, g.latitude, g.longitude); return g;
-      }).filter(function (g) { return isFinite(g.km) && isFinite(g.latitude) && isFinite(g.longitude); })
+      }).filter(function (g) { return Number.isFinite(g.km) && Number.isFinite(g.latitude) && Number.isFinite(g.longitude); })
         .sort(function (a, b) { return a.km - b.km; }).slice(0, 4);
       var cache = catsCacheLoad();
       return Promise.all(list.map(function (g) {
